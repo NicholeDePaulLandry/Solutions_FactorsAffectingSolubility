@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factors Affecting Solubility</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --error: #dc2626;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: #1e293b;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+            width: 95%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .app-container { grid-template-columns: 1fr; }
+        }
+
+        .header { grid-column: 1 / -1; text-align: center; }
+        h1 { margin: 0; color: var(--primary); }
+        .score-board { font-size: 1.2rem; font-weight: bold; color: var(--primary); margin-top: 0.5rem; }
+
+        .visual-area {
+            background: #e2e8f0;
+            border-radius: 1rem;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            height: 350px;
+            border: 4px solid #cbd5e1;
+        }
+
+        .beaker-liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            transition: background 0.5s ease;
+            background: rgba(37, 99, 235, 0.2);
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .challenge-box {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            justify-content: center;
+        }
+
+        .scenario-card {
+            background: #f1f5f9;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border-left: 6px solid var(--primary);
+        }
+
+        .scenario-text { font-size: 1.1rem; line-height: 1.5; margin-bottom: 1rem; }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .option-btn {
+            padding: 1rem;
+            border: 2px solid #cbd5e1;
+            background: white;
+            border-radius: 0.8rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        .option-btn.correct { background: var(--success) !important; color: white !important; border-color: var(--success) !important; }
+        .option-btn.wrong { background: var(--error) !important; color: white !important; border-color: var(--error) !important; }
+
+        #feedback {
+            grid-column: 1 / -1;
+            padding: 1rem;
+            border-radius: 0.8rem;
+            text-align: center;
+            font-weight: bold;
+            min-height: 24px;
+            transition: 0.3s;
+        }
+
+        .hidden { display: none !important; }
+        
+        #final-screen {
+            text-align: center;
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h1>🧪 Factors Affecting Solubility</h1>
+        <div class="score-board">Progress: <span id="progress">1</span>/20 | Score: <span id="score">0</span></div>
+    </div>
+
+    <div class="visual-area" id="beaker">
+        <div id="liquid" class="beaker-liquid" style="height: 75%;"></div>
+    </div>
+
+    <!-- Challenge Content -->
+    <div class="challenge-box" id="game-content">
+        <div class="scenario-card">
+            <div id="type-badge" style="font-size: 0.8rem; color: var(--primary); font-weight: bold; text-transform: uppercase; margin-bottom: 0.5rem;"></div>
+            <div class="scenario-text" id="scenario-desc">Loading...</div>
+            <div class="options-grid">
+                <button class="option-btn" onclick="checkAnswer('increase')" id="btn-inc">Increase</button>
+                <button class="option-btn" onclick="checkAnswer('decrease')" id="btn-dec">Decrease</button>
+            </div>
+        </div>
+        <button id="next-btn" class="option-btn hidden" style="background: var(--primary); color: white; width: 100%;" onclick="nextQuestion()">Next Challenge →</button>
+    </div>
+
+    <!-- Final Result Content -->
+    <div id="final-screen" class="challenge-box hidden">
+        <div class="scenario-card">
+            <h2>Experiment Complete!</h2>
+            <p id="final-msg"></p>
+            <button class="option-btn" style="background: var(--primary); color: white; width: 100%;" onclick="resetGame()">Try Again</button>
+        </div>
+    </div>
+
+    <div id="feedback"></div>
+</div>
+
+<script>
+    const scenarios = [
+        {
+            type: "Solid (Sugar)",
+            text: "You are trying to dissolve a large sugar cube in cold water. If you <strong>crush the cube</strong> into fine powder, the rate of solubility will...",
+            answer: "increase",
+            explanation: "Crushing increases surface area, allowing more water molecules to contact the sugar at once!",
+            temp: 1, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (CO₂)",
+            text: "You have a bottle of soda. If you <strong>increase the temperature</strong> of the liquid, the solubility of the gas will...",
+            answer: "decrease",
+            explanation: "Gas molecules gain kinetic energy when heated and escape the liquid more easily!",
+            temp: 3, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Salt)",
+            text: "You are dissolving salt in a beaker. If you start <strong>stirring (agitation)</strong> the mixture vigorously, the rate of dissolution will...",
+            answer: "increase",
+            explanation: "Stirring moves dissolved particles away from the solid's surface, allowing 'fresh' water to reach it!",
+            temp: 2, mode: 'solid', agitation: 2
+        },
+        {
+            type: "Gas (Oxygen)",
+            text: "A lake becomes much <strong>colder</strong> during winter. The solubility of oxygen gas in the lake water will...",
+            answer: "increase",
+            explanation: "Gases are more soluble in cold liquids because the molecules have less energy to escape!",
+            temp: 1, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Sugar)",
+            text: "You move a beaker of sugar water from a <strong>hot plate</strong> into a <strong>bucket of ice</strong>. The amount of sugar that can stay dissolved (capacity) will...",
+            answer: "decrease",
+            explanation: "Most solids are less soluble at lower temperatures because there is less energy to keep particles separated.",
+            temp: 1, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (CO₂)",
+            text: "A factory releases <strong>warm wastewater</strong> into a nearby river. The solubility of the oxygen gas required by the fish in that water will...",
+            answer: "decrease",
+            explanation: "Thermal pollution reduces dissolved oxygen because gases escape as the water temperature rises.",
+            temp: 3, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Iodine)",
+            text: "You are trying to dissolve iodine crystals in a solvent. If you <strong>heat the solvent</strong> from room temperature to its boiling point, the solubility will generally...",
+            answer: "increase",
+            explanation: "Heating increases the kinetic energy of the solvent, making it more effective at breaking apart solid solutes.",
+            temp: 3, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (Nitrogen)",
+            text: "A scuba diver is deep underwater where it is very still. If the diver <strong>shakes their collection bottle</strong> vigorously, the amount of dissolved gas staying in the liquid will...",
+            answer: "decrease",
+            explanation: "Agitation helps gas molecules overcome the surface tension of the liquid and escape.",
+            temp: 1, mode: 'gas', agitation: 2
+        },
+        {
+            type: "Solid (Copper Sulfate)",
+            text: "You have two beakers. In Beaker A, you leave a crystal sitting at the bottom. In Beaker B, you <strong>stir constantly</strong>. The rate of Beaker B's dissolution will...",
+            answer: "increase",
+            explanation: "Stirring prevents a 'saturated layer' of liquid from surrounding the solid, keeping the concentration gradient high.",
+            temp: 2, mode: 'solid', agitation: 2
+        },
+        {
+            type: "Solid (Baking Soda)",
+            text: "You compare a <strong>5-gram chunk</strong> of baking soda to <strong>5 grams of loose powder</strong>. The solubility rate of the loose powder will...",
+            answer: "increase",
+            explanation: "Powders have a much higher surface-area-to-volume ratio, providing more contact points for the solvent.",
+            temp: 2, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Solid (KNO₃)",
+            text: "Potassium nitrate is being dissolved for fertilizer. If the water temperature is <strong>lowered</strong> from 50°C to 10°C, the total solubility will...",
+            answer: "decrease",
+            explanation: "Lower temperatures reduce the capacity of water to hold most solid solutes in solution.",
+            temp: 1, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (Chlorine)",
+            text: "A pool technician adds chlorine gas to a pool. If the pool water is <strong>shaken or splashed</strong> violently, the concentration of the dissolved gas will...",
+            answer: "decrease",
+            explanation: "Physical disturbance and agitation provide energy for gas molecules to leave the liquid state.",
+            temp: 2, mode: 'gas', agitation: 2
+        },
+        {
+            type: "Solid (Cocoa)",
+            text: "You are making hot cocoa. If you use <strong>boiling milk</strong> instead of lukewarm milk, the speed at which the cocoa powder dissolves will...",
+            answer: "increase",
+            explanation: "Hot liquids have molecules moving much faster, which collide with the solute more frequently and with more force.",
+            temp: 3, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (Aerosol)",
+            text: "A pressurized canister of gas is opened into a liquid. If the <strong>external pressure is increased</strong>, the solubility of the gas in the liquid will...",
+            answer: "increase",
+            explanation: "Henry's Law states that gas solubility increases as the partial pressure of that gas above the liquid increases.",
+            temp: 2, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Rock Salt)",
+            text: "To clear ice on a road, rock salt is used. If the salt is ground into <strong>smaller grains</strong> before being spread, the rate at which it dissolves into the ice will...",
+            answer: "increase",
+            explanation: "Smaller particles mean more surface area for the water/ice interface to interact with.",
+            temp: 1, mode: 'solid', agitation: 0
+        },
+        {
+            type: "Gas (Carbonation)",
+            text: "You leave a glass of ginger ale out on a <strong>hot summer day</strong>. Over time, the amount of carbonation (dissolved gas) in the soda will...",
+            answer: "decrease",
+            explanation: "Heat is the enemy of gas solubility! High temperatures drive gases out of solution.",
+            temp: 3, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Alum)",
+            text: "In a water treatment plant, alum is added to water. If the plant uses <strong>large industrial mixers</strong> to churn the water, the rate of alum dissolving will...",
+            answer: "increase",
+            explanation: "Industrial agitation speeds up the distribution of solute particles throughout the solvent.",
+            temp: 2, mode: 'solid', agitation: 2
+        },
+        {
+            type: "Solid (Hard Candy)",
+            text: "You put a piece of hard candy in your mouth. If you <strong>swirl it around</strong> with your tongue instead of letting it sit still, the rate it dissolves will...",
+            answer: "increase",
+            explanation: "The motion (agitation) constantly brings fresh solvent (saliva) into contact with the solute.",
+            temp: 2, mode: 'solid', agitation: 1
+        },
+        {
+            type: "Gas (Helium)",
+            text: "Helium is forced into a liquid at a very <strong>low temperature</strong>. If the liquid is suddenly moved to a <strong>hot environment</strong>, the helium's solubility will...",
+            answer: "decrease",
+            explanation: "As temperature rises, gas molecules gain enough energy to overcome the attractive forces of the solvent.",
+            temp: 3, mode: 'gas', agitation: 0
+        },
+        {
+            type: "Solid (Sugar)",
+            text: "You have a saturated solution of sugar at 80°C. If you <strong>cool it down</strong> to 20°C, the amount of sugar the water can hold will...",
+            answer: "decrease",
+            explanation: "Solids usually become less soluble as they cool, often causing the 'excess' solute to crystallize out of solution.",
+            temp: 1, mode: 'solid', agitation: 0
+        }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let particleInterval;
+    const liquid = document.getElementById('liquid');
+    const beaker = document.getElementById('beaker');
+
+    function loadScenario() {
+        if (currentIdx >= scenarios.length) {
+            showFinalResults();
+            return;
+        }
+
+        const s = scenarios[currentIdx];
+        
+        // Update UI
+        document.getElementById('game-content').classList.remove('hidden');
+        document.getElementById('final-screen').classList.add('hidden');
+        document.getElementById('type-badge').innerText = s.type;
+        document.getElementById('scenario-desc').innerHTML = s.text;
+        document.getElementById('progress').innerText = currentIdx + 1;
+        
+        // Reset Feedback
+        const feedback = document.getElementById('feedback');
+        feedback.innerText = "";
+        feedback.style.background = "transparent";
+        
+        // Reset Buttons
+        document.getElementById('next-btn').classList.add('hidden');
+        document.querySelectorAll('.option-btn').forEach(btn => {
+            btn.classList.remove('correct', 'wrong');
+            btn.disabled = false;
+        });
+
+        updateVisuals(s);
+    }
+
+    function updateVisuals(s) {
+        clearInterval(particleInterval);
+        const particles = document.querySelectorAll('.particle');
+        particles.forEach(p => p.remove());
+
+        // Update liquid color
+        const blueVal = 255 - (s.temp * 40);
+        const redVal = 100 + (s.temp * 40);
+        liquid.style.background = `rgba(${redVal}, ${blueVal}, 255, 0.3)`;
+
+        // Start particles
+        particleInterval = setInterval(() => createParticle(s), 400);
+    }
+
+    function createParticle(s) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        
+        if (s.mode === 'solid') {
+            p.style.width = '8px'; p.style.height = '8px';
+            p.style.background = '#fff'; p.style.border = '1px solid #ccc';
+            p.style.bottom = (Math.random() * 30) + 'px';
+        } else {
+            p.style.width = '6px'; p.style.height = '6px';
+            p.style.background = 'rgba(255, 255, 255, 0.8)';
+            p.style.border = '1px solid #34d399';
+            p.style.bottom = '0px';
+        }
+
+        p.style.left = (Math.random() * 80 + 10) + '%';
+        beaker.appendChild(p);
+
+        let pos = 0;
+        const anim = setInterval(() => {
+            pos += 1.5;
+            if (s.mode === 'gas') {
+                p.style.bottom = pos + 'px';
+                if (pos > 350) { clearInterval(anim); p.remove(); }
+            } else {
+                p.style.bottom = (Math.random() * (s.agitation * 10 + 5)) + 'px';
+                if (pos > 100) { clearInterval(anim); p.remove(); }
+            }
+        }, 30);
+    }
+
+    function checkAnswer(choice) {
+        const s = scenarios[currentIdx];
+        const feedback = document.getElementById('feedback');
+        const incBtn = document.getElementById('btn-inc');
+        const decBtn = document.getElementById('btn-dec');
+        const nextBtn = document.getElementById('next-btn');
+
+        // Disable choice buttons
+        incBtn.disabled = true;
+        decBtn.disabled = true;
+
+        if (choice === s.answer) {
+            score++;
+            document.getElementById('score').innerText = score;
+            feedback.innerText = "Correct! " + s.explanation;
+            feedback.style.background = "#dcfce7";
+            feedback.style.color = "#166534";
+            (choice === 'increase' ? incBtn : decBtn).classList.add('correct');
+        } else {
+            feedback.innerText = "Not quite. " + s.explanation;
+            feedback.style.background = "#fee2e2";
+            feedback.style.color = "#991b1b";
+            (choice === 'increase' ? incBtn : decBtn).classList.add('wrong');
+            (s.answer === 'increase' ? incBtn : decBtn).classList.add('correct');
+        }
+
+        nextBtn.classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+        currentIdx++;
+        loadScenario();
+    }
+
+    function showFinalResults() {
+        document.getElementById('game-content').classList.add('hidden');
+        document.getElementById('final-screen').classList.remove('hidden');
+        document.getElementById('feedback').innerText = "";
+        document.getElementById('feedback').style.background = "transparent";
+        
+        const msg = `You identified ${score} out of ${scenarios.length} factors correctly!`;
+        document.getElementById('final-msg').innerText = msg;
+    }
+
+    function resetGame() {
+        currentIdx = 0;
+        score = 0;
+        document.getElementById('score').innerText = score;
+        loadScenario();
+    }
+
+    window.onload = loadScenario;
+</script>
+
+</body>
+</html>
